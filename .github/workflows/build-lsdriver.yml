@@ -1,0 +1,58 @@
+name: Build lsdriver ko (android15-6.6)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build-lsdriver.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/ylarod/ddk:android15-6.6
+      options: --user root
+    steps:
+      - name: Checkout lsdriver only
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          sparse-checkout: lsdriver
+          sparse-checkout-cone-mode: true
+
+      - name: Build lsdriver.ko
+        shell: bash
+        run: |
+          set -euxo pipefail
+          uname -a
+          ls -la /opt/ddk
+          ls -la /opt/ddk/kdir/android15-6.6 | head -n 40
+          export PATH=/opt/ddk/clang/clang-r510928/bin:$PATH
+          which clang
+          KDIR=/opt/ddk/kdir/android15-6.6
+          if [ -f "$KDIR/Module.symvers" ]; then
+            mv "$KDIR/Module.symvers" "$KDIR/Module.symvers.hidden"
+          fi
+          if [ -f "$KDIR/.config" ]; then
+            sed -i 's/CONFIG_DEBUG_INFO_BTF=y/CONFIG_DEBUG_INFO_BTF=n/g' "$KDIR/.config"
+          fi
+          make -C "$KDIR" \
+            M="$GITHUB_WORKSPACE/lsdriver" \
+            ARCH=arm64 \
+            LLVM=1 \
+            LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CONFIG_DEBUG_INFO_BTF=n \
+            modules -j"$(nproc)"
+          ls -la "$GITHUB_WORKSPACE/lsdriver" | grep -E '\.ko$' || true
+          file "$GITHUB_WORKSPACE/lsdriver/lsdriver.ko" || true
+
+      - name: Upload ko
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lsdriver-android15-6.6
+          path: |
+            lsdriver/lsdriver.ko
+            lsdriver/*.ko
+          if-no-files-found: error
