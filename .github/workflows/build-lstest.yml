@@ -28,7 +28,7 @@ jobs:
           echo "NDK=$NDK"
           CC=$(ls "$NDK"/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android*-clang 2>/dev/null | sort -V | tail -n1)
           echo "CC=$CC"
-          "$CC" -O2 -static -Wl,--build-id=none -o lstest lstest.c
+          "$CC" -O2 -static -Wl,--build-id=none -o lstest lsdriver_test/lstest.c
           file lstest
           ls -la lstest
 
