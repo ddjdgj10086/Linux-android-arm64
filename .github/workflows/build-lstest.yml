@@ -1,0 +1,40 @@
+name: Build lstest (static arm64)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build-lstest.yml'
+      - 'lsdriver_test/**'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          sparse-checkout: lsdriver_test
+          sparse-checkout-cone-mode: true
+
+      - name: Compile
+        run: |
+          set -euxo pipefail
+          NDK="${ANDROID_NDK_LATEST_HOME:-}"
+          if [ -z "$NDK" ] || [ ! -d "$NDK" ]; then
+            NDK=$(ls -d /usr/local/lib/android/sdk/ndk/* 2>/dev/null | sort -V | tail -n1)
+          fi
+          echo "NDK=$NDK"
+          CC=$(ls "$NDK"/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android*-clang 2>/dev/null | sort -V | tail -n1)
+          echo "CC=$CC"
+          "$CC" -O2 -static -Wl,--build-id=none -o lstest lstest.c
+          file lstest
+          ls -la lstest
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: lstest
+          path: lstest
+          if-no-files-found: error
